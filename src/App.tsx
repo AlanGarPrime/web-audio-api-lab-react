@@ -70,10 +70,9 @@ export default function App() {
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <ThemeToggle />
-              {/* TODO: point to the real repo */}
               <Button variant="ghost" size="icon" asChild>
                 <a
-                  href="https://github.com/"
+                  href="https://github.com/AlanGarPrime/web-audio-api-lab-react"
                   target="_blank"
                   rel="noreferrer"
                   aria-label="View source on GitHub"
