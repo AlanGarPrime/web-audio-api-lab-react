@@ -26,7 +26,7 @@ import type { DecodedAudio } from "@/lib/audio/decode";
 import { encodeWav } from "@/lib/audio/wav";
 import { encodeMp3, MP3_SAMPLE_RATES, nearestMp3SampleRate } from "@/lib/audio/mp3";
 import { applySinkId } from "@/lib/audio/sink";
-import { downloadBlob } from "@/lib/download";
+import { downloadBlob } from "@/lib/files/download";
 import { formatBytes, formatDuration, formatHz, slugifyFilename } from "@/lib/format";
 import { InfoRow, SectionCard, SelectRow } from "@/components/controls";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
