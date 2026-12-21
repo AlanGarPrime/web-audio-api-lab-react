@@ -42,7 +42,9 @@ import {
 } from "@/lib/audio/support";
 import { getBlobDurationMs } from "@/lib/audio/decode";
 import { applySinkId } from "@/lib/audio/sink";
-import { downloadBlob, extensionForMimeType } from "@/lib/download";
+import { downloadBlob, extensionForMimeType } from "@/lib/files/download";
+import { exportBufferAsWav } from "@/lib/audio/export";
+void exportBufferAsWav;
 import {
   formatBytes,
   formatDuration,

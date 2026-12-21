@@ -27,7 +27,7 @@ import {
   probeRecorderMimeTypes,
 } from "@/lib/audio/support";
 import type { FeatureEntry, MimeSupportEntry } from "@/lib/audio/support";
-import { downloadText } from "@/lib/download";
+import { downloadText } from "@/lib/files/download";
 import { formatHz, timestampForFilename } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

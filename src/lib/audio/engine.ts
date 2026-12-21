@@ -458,6 +458,10 @@ class AudioEngine {
     this.notify();
   }
 
+  getSampleRate(): number | null {
+    return this.getContext()?.sampleRate ?? null;
+  }
+
   getAnalyser(): AnalyserNode | null {
     return this.nodes?.analyser ?? null;
   }

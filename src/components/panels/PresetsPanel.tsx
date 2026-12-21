@@ -22,7 +22,7 @@ import type { AudioPreset } from "@/types/preset";
 import { BUILTIN_PRESETS } from "@/types/preset";
 import { useAppStore } from "@/store/useAppStore";
 import { parsePresetJson, serializePreset } from "@/lib/preset-io";
-import { downloadText } from "@/lib/download";
+import { downloadText } from "@/lib/files/download";
 import { formatHz, slugifyFilename } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
