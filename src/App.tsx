@@ -107,9 +107,9 @@ export default function App() {
             <TabsContent
               key={id}
               value={id}
-              // Keep Play and Record mounted across tab switches so the captured
+              // Keep Play, Record and Graph mounted across tab switches so the captured
               // player element / in-progress MediaRecorder survive navigation.
-              forceMount={id === "play" || id === "record" ? true : undefined}
+              forceMount={id === "play" || id === "record" || id === "graph" ? true : undefined}
               className="mx-auto w-full max-w-6xl px-4 py-6 data-[state=inactive]:hidden"
             >
               <Panel />

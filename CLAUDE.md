@@ -60,10 +60,17 @@ post-effects stream, independent of the monitor).
   WaveSurfer (fresh `<audio>`) on generation change or when disabling graph routing.
 - **sampleRate/latencyHint are AudioContext constructor-only** → `recreateContext()`.
   It auto-restores mic and oscillator sources; element captures are unrecoverable (above).
-- **Tabs `record` and `play` are forceMount** in [src/App.tsx](src/App.tsx) (hidden via
+- **Tabs `record`, `play` and `graph` are forceMount** in [src/App.tsx](src/App.tsx) (hidden via
   `data-[state=inactive]:hidden`): an active recording / routed playback must survive tab
   switches. Other tabs unmount normally. This came out of an adversarial review — a tab
   switch used to abort recordings.
+- **One recording at a time.** The Record and Graph tabs both record through
+  `useRecordingSession`, which claims `activeRecording` in the store. While
+  `activeRecording.processed` is true the Graph tab locks recreate/suspend/close: the
+  recorded stream belongs to the context and dies with it.
+- **The monitor is the user's choice on the Graph tab**, also while recording: hearing
+  yourself is a use case (instruments), and the recording there never changes it. A live mic
+  with the monitor on shows a feedback warning instead of being blocked.
 - **Feedback guards:** RecorderPanel switches the monitor OFF (with a toast) before wiring
   the mic into the engine; PlayerPanel remembers prior monitor state on routing enable and
   restores it on every teardown path. Don't add new mic+monitor paths without a guard.

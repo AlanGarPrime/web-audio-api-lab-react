@@ -12,7 +12,7 @@ The page around the panels: the tab bar, the entry point, global styles (Tailwin
 
 ## Review checks
 
-- Tabs `record` and `play` are force-mounted (hidden with `data-[state=inactive]:hidden`) so
+- Tabs `record`, `play` and `graph` are force-mounted (hidden with `data-[state=inactive]:hidden`) so
   an active recording or routed playback survives a tab switch; other tabs unmount. Turning
   that off brings back a bug where switching tabs aborted recordings.
 - The theme is a class on `<html>`, dark by default, stored in localStorage under

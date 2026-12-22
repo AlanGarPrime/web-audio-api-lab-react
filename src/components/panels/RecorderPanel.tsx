@@ -2,56 +2,39 @@
  * RecorderPanel — capture constraints, live-track inspection, MediaRecorder
  * controls and the in-memory recordings library.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowRight,
   Check,
   ChevronDown,
-  Download,
   Loader2,
   Mic,
   MicOff,
-  Pause,
-  Pencil,
-  Play,
   RefreshCw,
-  Trash2,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { InfoRow, SectionCard, SelectRow, SwitchRow, type SelectOption } from "@/components/controls";
+import { RecordControls, RecordingRow } from "@/components/recording";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { LevelMeter } from "@/components/viz/LevelMeter";
 import { Oscilloscope } from "@/components/viz/Oscilloscope";
 
-import { useAppStore, type RecordingItem } from "@/store/useAppStore";
+import { useAppStore } from "@/store/useAppStore";
 import { audioEngine } from "@/lib/audio/engine";
-import { useRecorder, type RecordingResult } from "@/hooks/useRecorder";
+import { useRecordingSession } from "@/hooks/useRecordingSession";
 import { readTrackInfo, type TrackInfo } from "@/lib/audio/constraints";
 import {
   getSupportedRecorderMimeTypes,
   guessDefaultMimeType,
   supportsVoiceIsolation,
 } from "@/lib/audio/support";
-import { getBlobDurationMs } from "@/lib/audio/decode";
-import { applySinkId } from "@/lib/audio/sink";
-import { downloadBlob, extensionForMimeType } from "@/lib/download";
-import {
-  formatBytes,
-  formatDuration,
-  formatHz,
-  slugifyFilename,
-  timestampForFilename,
-} from "@/lib/format";
+import { formatBytes, formatHz } from "@/lib/format";
 import { SAMPLE_RATE_CHOICES } from "@/types/preset";
-import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
 // Option lists
@@ -363,10 +346,8 @@ function RecorderCard() {
   const micBusy = useAppStore((s) => s.micBusy);
   const updateRecorder = useAppStore((s) => s.updateRecorder);
   const startMic = useAppStore((s) => s.startMic);
-  const addRecording = useAppStore((s) => s.addRecording);
-  const updateRecordingDuration = useAppStore((s) => s.updateRecordingDuration);
 
-  const rec = useRecorder();
+  const { rec, busyElsewhere, begin, finish } = useRecordingSession("record");
   const recActive = rec.status === "recording" || rec.status === "paused";
   const hasMediaRecorder = typeof MediaRecorder !== "undefined";
 
@@ -421,26 +402,6 @@ function RecorderCard() {
     [recorderSettings.timesliceMs],
   );
 
-  const saveResult = (result: RecordingResult, unexpected: boolean) => {
-    const item = addRecording({
-      name: `Recording ${timestampForFilename()}`,
-      blob: result.blob,
-      mimeType: result.mimeType,
-      sizeBytes: result.blob.size,
-      durationMs: result.durationMs,
-      origin: "recording",
-      chunkCount: result.chunkCount,
-    });
-    void getBlobDurationMs(result.blob).then((d) => {
-      if (d != null) updateRecordingDuration(item.id, d);
-    });
-    if (unexpected) {
-      toast.warning("The recorder stopped unexpectedly — the partial audio was saved to the library.");
-    } else {
-      toast.success(`Saved "${item.name}" (${formatBytes(item.sizeBytes)}).`);
-    }
-  };
-
   const handleStart = async () => {
     let stream = micStream;
     if (!stream) {
@@ -449,6 +410,12 @@ function RecorderCard() {
         toast.error("Could not start the microphone — see the error in the Capture constraints card.");
         return;
       }
+    }
+
+    // The Graph tab may have started recording while the mic prompt was open.
+    if (useAppStore.getState().activeRecording) {
+      toast.error("Another recording is already running — stop it first.");
+      return;
     }
 
     // Feed the shared engine so the visualizers show the live signal — but only
@@ -486,27 +453,10 @@ function RecorderCard() {
       recordStream = stream;
     }
 
-    rec.start(recordStream, recorderSettings, (result) => {
-      if (result) {
-        saveResult(result, true);
-      } else {
-        toast.error("The recorder stopped unexpectedly and nothing was captured.");
-      }
+    begin(recordStream, {
+      processed: recorderSettings.source === "processed",
+      namePrefix: "Recording",
     });
-  };
-
-  const handleStop = async () => {
-    const result = await rec.stop();
-    if (result) {
-      saveResult(result, false);
-    } else {
-      toast.error("Nothing was captured.");
-    }
-  };
-
-  const handleRecordClick = () => {
-    if (rec.status === "idle") void handleStart();
-    else if (rec.status !== "stopping") void handleStop();
   };
 
   return (
@@ -558,57 +508,21 @@ function RecorderCard() {
         options={SOURCE_OPTIONS}
         onChange={(v) => updateRecorder({ source: v === "processed" ? "processed" : "raw" })}
         disabled={recActive || !hasMediaRecorder}
-        hint="Processed records the output of the effect chain (see the Graph tab). Monitoring stays off, so recording cannot feed back into the mic."
+        hint="Processed records the mic through the effect chain. To hear yourself, tweak effects while recording or record another source, use the Graph & FX tab."
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          size="lg"
-          variant={recActive ? "destructive" : "default"}
-          onClick={handleRecordClick}
-          disabled={!hasMediaRecorder || micBusy || rec.status === "stopping"}
-        >
-          <span className="relative flex size-2.5">
-            {rec.status === "recording" ? (
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-75" />
-            ) : null}
-            <span
-              className={cn(
-                "relative inline-flex size-2.5 rounded-full",
-                recActive ? "bg-destructive" : "bg-destructive/70",
-              )}
-            />
-          </span>
-          {recActive ? "Stop" : micBusy ? "Starting mic…" : "Record"}
-        </Button>
-        {recActive ? (
-          <Button
-            size="lg"
-            variant="outline"
-            onClick={() => (rec.status === "paused" ? rec.resume() : rec.pause())}
-          >
-            {rec.status === "paused" ? (
-              <>
-                <Play /> Resume
-              </>
-            ) : (
-              <>
-                <Pause /> Pause
-              </>
-            )}
-          </Button>
-        ) : null}
-        <span className="font-mono text-lg tabular-nums">{formatDuration(rec.elapsedMs)}</span>
-        {recActive && rec.actualMimeType ? (
-          <Badge variant="outline" className="font-mono">
-            {rec.actualMimeType}
-          </Badge>
-        ) : null}
-        {rec.status === "paused" ? <Badge variant="secondary">Paused</Badge> : null}
-        {recActive ? (
-          <span className="text-xs text-muted-foreground">{formatBytes(rec.totalBytes)} received</span>
-        ) : null}
-      </div>
+      <RecordControls
+        rec={rec}
+        onStart={() => void handleStart()}
+        onStop={() => void finish()}
+        disabled={!hasMediaRecorder || micBusy || busyElsewhere}
+        startLabel={micBusy ? "Starting mic…" : "Record"}
+      />
+      {busyElsewhere ? (
+        <p className="text-xs text-muted-foreground">
+          The Graph &amp; FX tab is recording. Stop it there to record here.
+        </p>
+      ) : null}
 
       {rec.error ? (
         <Alert variant="destructive">
@@ -650,132 +564,6 @@ function RecorderCard() {
 // ---------------------------------------------------------------------------
 // Recordings library
 // ---------------------------------------------------------------------------
-
-function RecordingRow({ recording }: { recording: RecordingItem }) {
-  const outputDeviceId = useAppStore((s) => s.outputDeviceId);
-  const renameRecording = useAppStore((s) => s.renameRecording);
-  const removeRecording = useAppStore((s) => s.removeRecording);
-  const sendToConverter = useAppStore((s) => s.sendToConverter);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(recording.name);
-
-  useEffect(() => {
-    const el = audioRef.current;
-    if (!el) return;
-    void applySinkId(el, outputDeviceId).then((err) => {
-      // Stable toast id: many rows re-applying at once produce a single toast.
-      if (err) toast.error(err, { id: "recordings-sink-error" });
-    });
-  }, [outputDeviceId]);
-
-  const commitRename = () => {
-    const name = draft.trim();
-    if (name && name !== recording.name) renameRecording(recording.id, name);
-    setEditing(false);
-  };
-
-  const handleDownload = () => {
-    downloadBlob(
-      recording.blob,
-      `${slugifyFilename(recording.name)}.${extensionForMimeType(recording.mimeType)}`,
-    );
-  };
-
-  return (
-    <div className="grid gap-2 rounded-lg border p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {editing ? (
-            <div className="flex items-center gap-1">
-              <Input
-                value={draft}
-                autoFocus
-                className="h-7 w-56"
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") commitRename();
-                  if (e.key === "Escape") {
-                    setDraft(recording.name);
-                    setEditing(false);
-                  }
-                }}
-              />
-              <Button variant="ghost" size="icon-sm" onClick={commitRename} aria-label="Save name">
-                <Check />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Cancel rename"
-                onClick={() => {
-                  setDraft(recording.name);
-                  setEditing(false);
-                }}
-              >
-                <X />
-              </Button>
-            </div>
-          ) : (
-            <>
-              <span className="max-w-72 truncate text-sm font-medium" title={recording.name}>
-                {recording.name}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Rename recording"
-                onClick={() => {
-                  setDraft(recording.name);
-                  setEditing(true);
-                }}
-              >
-                <Pencil />
-              </Button>
-            </>
-          )}
-          <Badge variant="secondary">{recording.origin}</Badge>
-          <Badge variant="outline" className="font-mono">
-            {recording.mimeType || "unknown type"}
-          </Badge>
-          {recording.chunkCount != null ? (
-            <Badge variant="outline">
-              {recording.chunkCount} chunk{recording.chunkCount === 1 ? "" : "s"}
-            </Badge>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={handleDownload}>
-            <Download /> Download
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => sendToConverter(recording.id)}>
-            <ArrowRight /> To converter
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-destructive"
-            aria-label="Delete recording"
-            onClick={() => removeRecording(recording.id)}
-          >
-            <Trash2 />
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground">
-        <span>{formatBytes(recording.sizeBytes)}</span>
-        <span>{formatDuration(recording.durationMs)}</span>
-        <span title={new Date(recording.createdAt).toLocaleString()}>
-          {new Date(recording.createdAt).toLocaleTimeString()}
-        </span>
-      </div>
-
-      <audio ref={audioRef} controls preload="metadata" src={recording.url} className="h-9 w-full" />
-    </div>
-  );
-}
 
 function RecordingsCard() {
   const recordings = useAppStore((s) => s.recordings);

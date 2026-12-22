@@ -29,12 +29,13 @@ export interface RecorderControls {
   /**
    * onUnexpectedStop fires when the recorder stops on its own (e.g. the
    * input track ended) so the already-captured audio is not lost.
+   * Returns false (with `error` set) when recording could not start.
    */
   start: (
     stream: MediaStream,
     settings: RecorderSettings,
     onUnexpectedStop?: (result: RecordingResult | null) => void,
-  ) => void;
+  ) => boolean;
   pause: () => void;
   resume: () => void;
   /** Resolves with the stitched blob, or null if nothing was recorded. */
@@ -75,13 +76,13 @@ export function useRecorder(): RecorderControls {
       stream: MediaStream,
       settings: RecorderSettings,
       onUnexpectedStop?: (result: RecordingResult | null) => void,
-    ) => {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") return;
+    ): boolean => {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") return false;
     setError(null);
 
     if (typeof MediaRecorder === "undefined") {
       setError("MediaRecorder is not supported in this browser.");
-      return;
+      return false;
     }
 
     const options: MediaRecorderOptions = {};
@@ -91,7 +92,7 @@ export function useRecorder(): RecorderControls {
           `This browser does not support recording to "${settings.mimeType}". ` +
             "Pick a supported type (see the Support tab) or use Auto.",
         );
-        return;
+        return false;
       }
       options.mimeType = settings.mimeType;
     }
@@ -104,7 +105,7 @@ export function useRecorder(): RecorderControls {
       recorder = new MediaRecorder(stream, options);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      return;
+      return false;
     }
 
     blobsRef.current = [];
@@ -167,6 +168,7 @@ export function useRecorder(): RecorderControls {
     setActualMimeType(recorder.mimeType || (options.mimeType ?? null));
     setStatus("recording");
     startTick();
+    return true;
     },
     [],
   );

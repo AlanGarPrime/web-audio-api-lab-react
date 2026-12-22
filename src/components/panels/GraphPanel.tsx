@@ -1,6 +1,7 @@
 /**
  * GraphPanel — AudioContext lifecycle, source selection (mic / oscillator),
- * the full effect chain (preset.graph) and live visualization.
+ * monitoring and recording of the output, the full effect chain (preset.graph)
+ * and live visualization.
  *
  * All graph edits go through store.updateGraph so the preset stays the single
  * source of truth (the store forwards changes to audioEngine.applyGraph).
@@ -25,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { InfoRow, ParamSlider, SectionCard, SelectRow, SwitchRow } from "@/components/controls";
+import { RecordControls, RecordingRow, StopMicButton } from "@/components/recording";
 import { Oscilloscope } from "@/components/viz/Oscilloscope";
 import { FrequencyBars } from "@/components/viz/FrequencyBars";
 import { Spectrogram } from "@/components/viz/Spectrogram";
@@ -32,6 +34,7 @@ import { LevelMeter } from "@/components/viz/LevelMeter";
 
 import { useAppStore } from "@/store/useAppStore";
 import { useEngine } from "@/hooks/useEngine";
+import { useRecordingSession } from "@/hooks/useRecordingSession";
 import { audioEngine } from "@/lib/audio/engine";
 import type { OscillatorConfig } from "@/lib/audio/engine";
 import { BIQUAD_TYPES, FFT_SIZE_CHOICES, SAMPLE_RATE_CHOICES } from "@/types/preset";
@@ -65,6 +68,101 @@ function formatPan(v: number): string {
   return v < 0 ? `L ${Math.abs(v).toFixed(2)}` : `R ${v.toFixed(2)}`;
 }
 
+/**
+ * End of the chain: speakers (monitor) and MediaRecorder. The two are
+ * independent, so recording never touches the monitor switch.
+ * A separate component, because the recording timer re-renders it 10×/s.
+ */
+function OutputCard() {
+  const snapshot = useEngine();
+  const capture = useAppStore((s) => s.preset.capture);
+  const recordings = useAppStore((s) => s.recordings);
+  const { rec, busyElsewhere, lastRecordingId, begin, finish } = useRecordingSession("graph");
+
+  const hasMediaRecorder = typeof MediaRecorder !== "undefined";
+  const hasSource = snapshot.sourceKind !== "none";
+  const lastRecording = recordings.find((r) => r.id === lastRecordingId);
+  const monitoringMic = snapshot.monitor && snapshot.sourceKind === "mic";
+  const speechProcessing =
+    capture.echoCancellation || capture.noiseSuppression || capture.autoGainControl;
+
+  const handleStart = async () => {
+    try {
+      await audioEngine.resume();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+      return;
+    }
+    const stream = audioEngine.getProcessedStream();
+    if (!stream) {
+      toast.error("The audio engine has no processed stream — pick a source first.");
+      return;
+    }
+    begin(stream, { processed: true, namePrefix: "FX recording" });
+  };
+
+  return (
+    <SectionCard
+      className="lg:col-span-2"
+      title="Output & recording"
+      description="Hear the end of the chain and record it with all effects applied. Changes you make while recording are part of the recording."
+    >
+      <SwitchRow
+        label="Monitor (hear the output)"
+        checked={snapshot.monitor}
+        onCheckedChange={(on) => audioEngine.setMonitor(on)}
+        hint="Routes the end of the chain to the speakers. Works with or without recording and can be switched at any time."
+      />
+      {monitoringMic ? (
+        <p className="text-xs font-medium text-destructive">
+          Feedback risk: monitoring a live microphone through speakers can howl — use headphones.
+        </p>
+      ) : null}
+      {monitoringMic && speechProcessing ? (
+        <p className="text-xs text-muted-foreground">
+          Playing an instrument? Echo cancellation, noise suppression and auto gain are tuned for
+          speech and can distort it. Turn them off on the Record tab and re-acquire the mic.
+        </p>
+      ) : null}
+
+      {!hasMediaRecorder ? (
+        <Alert variant="destructive">
+          <Info />
+          <AlertTitle>MediaRecorder is not supported</AlertTitle>
+          <AlertDescription>
+            This browser cannot record MediaStreams. The effect chain and the monitor still work.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <RecordControls
+        rec={rec}
+        onStart={() => void handleStart()}
+        onStop={() => void finish()}
+        disabled={!hasMediaRecorder || !hasSource || busyElsewhere}
+        startLabel="Record with effects"
+      />
+      <p className="text-xs text-muted-foreground">
+        {busyElsewhere
+          ? "The Record tab is recording. Stop it there to record here."
+          : hasSource
+            ? "Format, bitrate and timeslice come from the Record tab, where all recordings are listed."
+            : "Pick a source above (microphone or oscillator) or route the player from the Play tab to record."}
+      </p>
+
+      {rec.error ? (
+        <Alert variant="destructive">
+          <Info />
+          <AlertTitle>Recorder error</AlertTitle>
+          <AlertDescription>{rec.error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {lastRecording ? <RecordingRow key={lastRecording.id} recording={lastRecording} /> : null}
+    </SectionCard>
+  );
+}
+
 export function GraphPanel() {
   const snapshot = useEngine();
   const preset = useAppStore((s) => s.preset);
@@ -80,11 +178,18 @@ export function GraphPanel() {
 
   const [osc, setOsc] = useState<OscillatorConfig>(() => audioEngine.getOscillatorConfig());
 
-  // Poll the engine once per second for live latency / state readouts.
+  const isActiveTab = useAppStore((s) => s.activeTab === "graph");
+  const recordingAnywhere = useAppStore((s) => s.activeRecording !== null);
+  // A recording of the engine's output dies with the context, so lock its lifecycle.
+  const contextLocked = useAppStore((s) => s.activeRecording?.processed === true);
+
+  // Poll the engine once per second for live latency / state readouts. The
+  // panel stays mounted on other tabs, so poll only while it is visible.
   useEffect(() => {
+    if (!isActiveTab) return;
     const id = window.setInterval(() => audioEngine.refreshSnapshot(), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isActiveTab]);
 
   // ----- context lifecycle handlers -----------------------------------------
 
@@ -197,7 +302,7 @@ export function GraphPanel() {
           ) : null}
 
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void handleRecreate()}>
+            <Button disabled={contextLocked} onClick={() => void handleRecreate()}>
               <RefreshCw data-icon="inline-start" />
               Create / apply settings
             </Button>
@@ -211,7 +316,7 @@ export function GraphPanel() {
             </Button>
             <Button
               variant="outline"
-              disabled={snapshot.contextState !== "running"}
+              disabled={contextLocked || snapshot.contextState !== "running"}
               onClick={() => void audioEngine.suspend()}
             >
               <Pause data-icon="inline-start" />
@@ -219,7 +324,11 @@ export function GraphPanel() {
             </Button>
             <Button
               variant="destructive"
-              disabled={snapshot.contextState === "none" || snapshot.contextState === "closed"}
+              disabled={
+                contextLocked ||
+                snapshot.contextState === "none" ||
+                snapshot.contextState === "closed"
+              }
               onClick={() => void audioEngine.closeContext()}
             >
               <Power data-icon="inline-start" />
@@ -227,8 +336,9 @@ export function GraphPanel() {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Recreating the context drops captured player elements — the Play tab must re-attach its
-            audio element afterwards. The microphone source reconnects automatically.
+            {contextLocked
+              ? "Locked while the chain output is being recorded: recreating, suspending or closing the context would break the recording."
+              : "Recreating the context drops captured player elements — the Play tab must re-attach its audio element afterwards. The microphone source reconnects automatically."}
           </p>
 
           <div className="grid gap-1 rounded-lg border bg-muted/30 p-3">
@@ -291,7 +401,16 @@ export function GraphPanel() {
                 connects it to the chain.
               </p>
             </div>
-          ) : null}
+          ) : (
+            <div className="flex items-center gap-3">
+              <StopMicButton disabled={recordingAnywhere} />
+              <p className="text-xs text-muted-foreground">
+                {recordingAnywhere
+                  ? "The microphone is on. Stop the recording before turning it off."
+                  : "The microphone is on, even when another source is selected or nothing is being recorded."}
+              </p>
+            </div>
+          )}
           {micError ? <p className="text-xs text-destructive">{micError}</p> : null}
 
           {snapshot.sourceKind === "oscillator" ? (
@@ -325,20 +444,9 @@ export function GraphPanel() {
               />
             </div>
           ) : null}
-
-          <SwitchRow
-            label="Monitor (hear the output)"
-            checked={snapshot.monitor}
-            onCheckedChange={(on) => audioEngine.setMonitor(on)}
-            hint="Routes the end of the chain to the speakers."
-          />
-          {snapshot.monitor && snapshot.sourceKind === "mic" ? (
-            <p className="text-xs font-medium text-destructive">
-              Feedback risk: monitoring a live microphone through speakers can howl — use
-              headphones.
-            </p>
-          ) : null}
         </SectionCard>
+
+        <OutputCard />
 
         {/* ---------------- Gain ---------------- */}
         <SectionCard
