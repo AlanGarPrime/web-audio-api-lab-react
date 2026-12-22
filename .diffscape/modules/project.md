@@ -13,7 +13,7 @@ paths:
   - README.md
   - CLAUDE.md
   - LICENSE
-  - .pr-atlas/**
+  - .diffscape/**
 ---
 Build and deploy setup (Vite, TypeScript, pnpm), the GitHub workflows, and the documents that guide people and agents working on the project.
 
@@ -23,5 +23,5 @@ What a reviewer must check:
   build.
 - `deploy.yml` builds with `VITE_BASE=/<repo-name>/` for GitHub Pages; local builds stay at `/`.
 - `CLAUDE.md` is what agents read first: changes to architecture or invariants belong there,
-  and these module descriptions (`.pr-atlas/`) should follow.
+  and these module descriptions (`.diffscape/`) should follow.
 - The README keeps the LGPL acknowledgement for lamejs.
