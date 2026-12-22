@@ -1,8 +1,8 @@
-# .pr-atlas
+# .diffscape
 
-Module descriptions for [pr-atlas](https://github.com/AlanGarPrime/pr-atlas). The change map of
+Module descriptions for [diffscape](https://github.com/AlanGarPrime/diffscape). The change map of
 every pull request shows which module each file belongs to, its comment lists the modules a
-pull request changes and new dependencies between them, and the `pr-atlas:pr` skill reads
+pull request changes and new dependencies between them, and the `diffscape:pr` skill reads
 these descriptions to group a pull request's changes.
 
 One file per module in `modules/`, named after its id:
@@ -26,6 +26,6 @@ change here should keep in mind.
 - The first paragraph of the description shows on the map, so make it say what the module
   is for.
 - Outside quotes, ` #` starts a comment: quote a title that contains it (`title: "Panel #2"`).
-- Write the files by hand or with the `pr-atlas:init` and `pr-atlas:describe` skills of
-  Claude Code, and review them like code. `pr-atlas modules` checks them and lists the files
+- Write the files by hand or with the `diffscape:init` and `diffscape:describe` skills of
+  Claude Code, and review them like code. `diffscape modules` checks them and lists the files
   no module claims.
