@@ -14,11 +14,12 @@ Key files: `constraints.ts` (`buildAudioConstraints`, `getMicStream`, `applyCapt
 granted once), `sink.ts` (`applySinkId` for `<audio>` elements), `useRecorder.ts`
 (MediaRecorder lifecycle: chunks, pause, unexpected stops, the actual mime type).
 
-What a reviewer must check:
+## Review checks
+
 - Panels get the microphone through the store (`startMic`/`stopMic`), never their own
-  getUserMedia: the stream is shared.
+  getUserMedia: the stream is shared. The one other call is `requestPermission` in
+  `useDevices.ts`, which stops its tracks at once.
 - A live track can take new constraints but not a new device; switching devices needs a new
   getUserMedia call.
-- Recordings hold Blobs and object URLs in memory only; removing one revokes its URL.
 - Unsupported constraints are ignored by browsers silently; read back what the track reports
   (`readTrackInfo`) rather than trusting what was asked for.
