@@ -29,6 +29,13 @@ export interface RecordingItem {
   chunkCount?: number;
 }
 
+/** Which panel is recording — one recording at a time across the app. */
+export interface ActiveRecording {
+  owner: "record" | "graph";
+  /** true when it records the engine's output, so the AudioContext must stay alive. */
+  processed: boolean;
+}
+
 interface AppState {
   preset: AudioPreset;
 
@@ -41,6 +48,7 @@ interface AppState {
   outputDeviceId: string;
 
   recordings: RecordingItem[];
+  activeRecording: ActiveRecording | null;
 
   activeTab: TabId;
   /** Recording selected as the converter's input (set via "send to converter"). */
@@ -71,6 +79,7 @@ interface AppState {
   removeRecording: (id: string) => void;
   renameRecording: (id: string, name: string) => void;
   updateRecordingDuration: (id: string, durationMs: number) => void;
+  setActiveRecording: (active: ActiveRecording | null) => void;
 
   // --- navigation ---
   setActiveTab: (tab: TabId) => void;
@@ -88,6 +97,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   outputDeviceId: "default",
 
   recordings: [],
+  activeRecording: null,
 
   activeTab: "record",
   converterSourceId: null,
@@ -230,6 +240,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((s) => ({
       recordings: s.recordings.map((r) => (r.id === id ? { ...r, durationMs } : r)),
     })),
+
+  setActiveRecording: (active) => set({ activeRecording: active }),
 
   // --- navigation ---
 

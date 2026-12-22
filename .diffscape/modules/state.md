@@ -6,7 +6,7 @@ paths:
   - src/types/preset.ts
   - src/lib/preset-io.ts
 ---
-The zustand store holds everything serializable — the preset (the exportable product), recordings metadata, the output device, the active tab and the shared mic stream — and the preset types and JSON import/export.
+The zustand store holds everything serializable — the preset (the exportable product), recordings metadata, the output device, the active tab, the running recording's claim and the shared mic stream — and the preset types and JSON import/export.
 
 Key files: `useAppStore.ts` (store, `startMic`/`stopMic`, `updateGraph`), `preset.ts` (the
 `AudioPreset` type and defaults), `preset-io.ts` (`serializePreset`, `parsePresetJson`).

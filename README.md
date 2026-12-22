@@ -34,8 +34,9 @@ any other project.
 - **Graph & FX** — `AudioContext` sample rate & latency hint, live
   base/output latency readouts, oscillator test source, and a full chain:
   gain → biquad filter → compressor → distortion → delay → panner → analyser,
-  each with every parameter exposed. Oscilloscope, frequency bars,
-  spectrogram and level meter visualizations.
+  each with every parameter exposed. Hear the result live and record it with
+  the effects applied, from the microphone, the oscillator or the player.
+  Oscilloscope, frequency bars, spectrogram and level meter visualizations.
 - **Convert** — decode anything the browser can play (WebM/Opus, Ogg, MP4/AAC,
   MP3, WAV, FLAC) and re-encode to **WAV** (16/24-bit PCM, 32-bit float) or
   **MP3** (lamejs, MPEG-1/2/2.5 bitrates) at any target sample rate and
