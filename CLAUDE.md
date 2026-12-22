@@ -12,6 +12,24 @@ UI language is English; conversation with the owner is usually Russian.
 - Add shadcn components: `pnpm dlx shadcn@latest add <name>` (CLI v4: pass `-p nova -b radix` on re-init; plain `init` hangs on an interactive preset prompt in non-TTY shells)
 - Deploy: `.github/workflows/deploy.yml` builds with `VITE_BASE=/<repo-name>/`; local builds stay at base `/`.
 
+## Workflow
+
+- One task = one branch from an up-to-date `main` (`feat/…`, `fix/…`, `chore/…`) = one PR.
+  Never commit to `main`: every merge into it deploys the site to GitHub Pages.
+- For anything larger than a small fix, agree on a short plan with the owner first.
+- Commit, push and PRs only with the owner's OK. The owner opens and merges PRs on GitHub.
+- There are no automated tests, and CI does not build PRs. Before a commit run
+  `pnpm typecheck` and `pnpm build`, then check the change in the browser. Say plainly what
+  you could not check (microphone, output devices, how it sounds).
+- A new dependency needs the owner's OK. Install scripts stay blocked: record the decision
+  in `allowBuilds` in `pnpm-workspace.yaml`.
+- Every PR gets a change map from diffscape (`.github/workflows/diffscape.yml`). When a branch
+  is ready, use the `diffscape:pr` skill to write the review order.
+- `.diffscape/modules/*.md` describe the modules. After adding, moving or deleting files, use
+  the `diffscape:describe` skill in the same branch.
+- An invariant that changes must be updated both in this file and in the module's
+  `## Review checks`.
+
 ## Architecture (the one thing to understand first)
 
 Serializable state and live audio objects are strictly separated:

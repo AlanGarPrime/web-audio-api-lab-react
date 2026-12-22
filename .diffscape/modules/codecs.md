@@ -10,9 +10,11 @@ Decodes audio files and recordings into AudioBuffers, resamples them explicitly,
 
 Key files: `decode.ts` (decoding at `DECODE_SAMPLE_RATE` = 48 kHz, resampling through an
 OfflineAudioContext), `wav.ts` (`encodeWav`: 16/24-bit integer PCM, 32-bit float), `mp3.ts`
-(lamejs wrapper, `mp3BitratesFor`, `nearestMp3SampleRate`).
+(lamejs wrapper, `nearestMp3SampleRate`). `mp3BitratesFor` lives in `src/types/preset.ts`
+(module `state`); preset import uses it too.
 
-What a reviewer must check:
+## Review checks
+
 - `decodeAudioData` always resamples to the decoding context's rate and hides the file's
   original rate; resampling stays an explicit, visible step.
 - MP3 bitrates depend on the sample rate's MPEG version: always go through

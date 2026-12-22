@@ -10,6 +10,9 @@ Detects which Web Audio, MediaRecorder and media-capture features and codecs thi
 Key files: `support.ts` (`probeFeatures`, `probeRecorderMimeTypes`, `guessDefaultMimeType`),
 `constraint-support.ts` (split out so `constraints.ts` stays dependency-light).
 
-What a reviewer must check: the app is itself a capability showcase, so an unsupported API
-must degrade to an explanatory Alert, never to a crash or a silently missing control. New
-probes belong here, not inline in panels.
+## Review checks
+
+- The app is itself a capability showcase, so an unsupported API must degrade to an
+  explanatory Alert, never to a crash or a silently missing control.
+- New probes belong here, not inline in panels; the panels today hold only plain `typeof`
+  checks.
